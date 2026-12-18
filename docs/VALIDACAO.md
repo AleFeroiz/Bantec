@@ -2,7 +2,7 @@
 
 - O Render Free publicou o commit anterior com sucesso e registrou inicialização do servidor; a URL pública de saúde retornou HTTP 200 com `status: ok`. A criação pública após a inicialização funcionou, mas a home ainda mostrou indisponibilidade.
 - Playtest da correção: com Colyseus local parado, a criação ficou aguardando, com a indicação de inicialização. Ao ligar o servidor, o lobby abriu automaticamente sem outro clique; a saída mostrou servidor disponível. Console sem avisos ou erros nessa conexão. Sessões Vite e Colyseus encerradas.
-- `npm run verify`: 463 testes em 76 arquivos e builds web/servidor passaram. Regressões cobrem resposta de inicialização, recuperação após 45 s, limite de 90 s e cancelamento. O CI e os deploys de 7f29af9 passaram; o navegador publicado ainda indicou espera com o endpoint Render saudável. Foi acrescentado um rewrite de mesma origem na Vercel. A confirmação da nova rota publicada está pendente.
+- `npm run verify`: 463 testes em 76 arquivos e builds web/servidor passaram. Regressões cobrem resposta de inicialização, recuperação após 45 s, limite de 90 s e cancelamento. O CI e os deploys de 7f29af9 passaram; o navegador publicado ainda indicou espera com o endpoint Render saudável. Foi acrescentado um rewrite de mesma origem na Vercel. Commit 7ad2817: 464 testes e builds aprovados pelo hook; deploy Vercel confirmado, `/api/room-health` retornou HTTP 200 e JSON de saúde. No Chrome, a home exibiu disponibilidade, uma nova sala abriu ao clicar e o indicador permaneceu correto ao sair; console sem erros/avisos. A hibernação real foi observada antes da correção e a espera automática simulada localmente; o próximo cold start real ainda não foi observado.
 
 ### 2026-11-10 — Camadas do leilão com modo DEV
 
