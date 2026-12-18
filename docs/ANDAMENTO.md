@@ -1,3 +1,7 @@
+# Despertar do servidor multiplayer — implementado (2026-12-18)
+
+- Pedido confirmado: aguardar o despertar do Render Free antes de criar/entrar em sala e corrigir o indicador da home. Servidor publicado respondeu com sucesso depois da inicialização registrada no Render; criação de sala funcionou, mas o indicador ainda dizia inacessível. A entrada e retomada aguardam até 90 s pelo endpoint de saúde, com novas consultas e indicação de inicialização; o pedido de criação é feito uma vez. Playtest local: criação durante parada abriu o lobby automaticamente após religar o servidor; saída mostrou disponibilidade. Aprovação de 463 testes e builds. Próximo passo: conferir o deploy público e validar o despertar real do Render.
+
 # Revisão de ponta a ponta — em andamento (2026-11-07)
 
 - Revisão de regras, rede, interface e testes em andamento; escopo e evidências em [revisao-ponta-a-ponta.md](trabalho/revisao-ponta-a-ponta.md).

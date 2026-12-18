@@ -8,7 +8,7 @@ import { getMatchEndSummary, type MatchEndReason } from '../../shared/game'
 import { EVENT_CARDS } from '../../shared/cards'
 import { scheduleSceneLoad } from './sceneLoading'
 import { roomClient, roomServerUrl } from './roomClient'
-import { checkServerHealth } from './serverHealth'
+import { waitForServer } from './serverHealth'
 import { checkRoomExists, clearLastRoom, configureRoomReconnection, discardExpiredLastRoom, getSessionRecoveryName, readLastRoom, recoverRoomAfterRetries, saveLastRoom } from './roomRecovery'
 import { finalScoreMetrics, rankFinalScore, rankFinalTeamScore, scoreCriteria } from './scoreCriteria'
 import { getLobbyPlayerEntries } from './lobbySnapshot'
@@ -218,7 +218,7 @@ function App() {
   const [auctionBidAmount, setAuctionBidAmount] = useState('10000')
   const [auctionStartingBids, setAuctionStartingBids] = useState<Record<number, string>>({})
   const [room, setRoom] = useState<Room | null>(null)
-  const [serverHealth, setServerHealth] = useState<'checking' | 'online' | 'unreachable'>('checking')
+  const [serverHealth, setServerHealth] = useState<'checking' | 'waking' | 'online' | 'unreachable'>('checking')
   const [firstSwapTargetId, setFirstSwapTargetId] = useState('')
   const [roomPlayers, setRoomPlayers] = useState<SyncedPlayer[]>([])
   const localSessionId = roomPlayers.find((player) => player.controllerSessionId === room?.sessionId)?.sessionId ?? room?.sessionId ?? ''
@@ -229,7 +229,7 @@ function App() {
   const recoveringRoom = useRef<Room | null>(null)
   const autoReconnectAttempted = useRef(false)
   useEffect(() => {
-    if (screen !== 'home') return
+    if (screen !== 'home' || isConnecting) return
     let stopped = false
     let generation = 0
     let controller: AbortController | undefined
@@ -239,12 +239,11 @@ function App() {
       controller?.abort()
       if (nextCheck !== undefined) window.clearTimeout(nextCheck)
       if (document.visibilityState === 'hidden') return
-      setServerHealth('checking')
       const request = new AbortController()
       controller = request
-      const timeout = window.setTimeout(() => request.abort(), 15_000)
-      const online = await checkServerHealth(roomServerUrl, request.signal)
-      window.clearTimeout(timeout)
+      const online = await waitForServer(roomServerUrl, request.signal, () => {
+        if (!stopped && current === generation) setServerHealth('waking')
+      })
       if (stopped || current !== generation) return
       setServerHealth(online ? 'online' : 'unreachable')
       nextCheck = window.setTimeout(check, online ? 60_000 : 15_000)
@@ -259,7 +258,7 @@ function App() {
       if (nextCheck !== undefined) window.clearTimeout(nextCheck)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [screen])
+  }, [screen, isConnecting])
   const fpsSamples = useRef(createFrameRateAccumulator())
   const previousFeedbackSnapshot = useRef<{ description: string; diceSequence: number; turnPhase: TurnPhase; players: Map<string, { cash: number; position: number }>; properties: Map<string, PropertyHolding> } | null>(null)
   const pendingLandingSound = useRef<GameSound | null>(null)
@@ -275,10 +274,12 @@ function App() {
     if (!lastRoom) return
     setIsConnecting(true)
     setIsReconnecting(true)
-    void recoverRoomAfterRetries(
-      () => lastRoom.reconnectionToken ? roomClient.reconnect(lastRoom.reconnectionToken) : Promise.reject(new Error('No saved token')),
-      () => roomClient.joinById(lastRoom.roomCode, { name: lastRoom.name }),
-    ).then(async ({ room: recovered }) => {
+    void waitForRoomServer().then(async (online) => {
+      if (!online) return setError('O servidor demorou para responder. Tente entrar novamente em instantes.')
+      const { room: recovered } = await recoverRoomAfterRetries(
+        () => lastRoom.reconnectionToken ? roomClient.reconnect(lastRoom.reconnectionToken) : Promise.reject(new Error('No saved token')),
+        () => roomClient.joinById(lastRoom.roomCode, { name: lastRoom.name }),
+      )
       if (recovered) {
         setName(lastRoom.name)
         connectToRoom(recovered, lastRoom.name)
@@ -983,6 +984,7 @@ function App() {
   }, [auctionId, auctionMinimumBid])
 
   function connectToRoom(nextRoom: Room, playerName: string) {
+    setServerHealth('online')
     configureRoomReconnection(nextRoom)
     saveLastRoom(getLocalStorage(), { roomCode: nextRoom.roomId, name: playerName, reconnectionToken: nextRoom.reconnectionToken })
     previousFeedbackSnapshot.current = null
@@ -995,11 +997,20 @@ function App() {
     setScreen('room')
   }
 
+  async function waitForRoomServer() {
+    setServerHealth('waking')
+    const online = await waitForServer(roomServerUrl, new AbortController().signal, () => setServerHealth('waking'))
+    setServerHealth(online ? 'online' : 'unreachable')
+    return online
+  }
+
   async function createRoom() {
+    if (isConnecting) return
     if (!name.trim()) return setError('Escolha um nome para continuar.')
     setIsConnecting(true)
     setError('')
     try {
+      if (!await waitForRoomServer()) return setError('O servidor demorou para responder. Tente novamente em instantes.')
       const nextRoom = await roomClient.create('game_room', { mode, matchDuration, name: name.trim() })
       connectToRoom(nextRoom, name.trim())
     } catch {
@@ -1010,12 +1021,14 @@ function App() {
   }
 
   async function joinRoom() {
+    if (isConnecting) return
     if (!name.trim()) return setError('Escolha um nome para continuar.')
     const normalizedRoomCode = normalizeRoomCode(roomCode)
     if (!normalizedRoomCode) return setError('Digite um código de sala válido com 5 caracteres.')
     setIsConnecting(true)
     setError('')
     try {
+      if (!await waitForRoomServer()) return setError('O servidor demorou para responder. Tente novamente em instantes.')
       const nextRoom = await roomClient.joinById(normalizedRoomCode, { name: name.trim() })
       connectToRoom(nextRoom, name.trim())
     } catch (error) {
@@ -1185,7 +1198,7 @@ function App() {
         <button className="brand" onClick={() => { if (room) void leaveRoom(); else setScreen('home') }} aria-label="Voltar ao início">
           <span className="brand-mark">B</span><span>BANTEC<span className="brand-light">NO BRASIL</span></span>
         </button>
-        <div className="topbar-right"><span className={`connection-dot ${isReconnecting || !room && serverHealth === 'checking' ? 'connection-dot-retrying' : !room && serverHealth === 'unreachable' ? 'connection-dot-offline' : ''}`} /> <span role="status" aria-live="polite">{isReconnecting ? 'RECONECTANDO…' : room ? 'SALA CONECTADA' : serverHealth === 'checking' ? 'VERIFICANDO SERVIDOR…' : serverHealth === 'online' ? 'SERVIDOR DISPONÍVEL' : 'SERVIDOR INACESSÍVEL'}</span><button type="button" className="icon-button night-mode-toggle" aria-label={nightMode ? 'Ativar modo claro' : 'Ativar modo noturno'} aria-pressed={nightMode} onClick={() => setNightMode((enabled) => !enabled)}>{nightMode ? '☀' : '☾'}</button><button className="icon-button" aria-label="Ajuda" aria-expanded={showHelp} aria-controls="game-help-dialog" onClick={() => setShowHelp((open) => !open)}>?</button></div>
+        <div className="topbar-right"><span className={`connection-dot ${isReconnecting || !room && (serverHealth === 'checking' || serverHealth === 'waking') ? 'connection-dot-retrying' : !room && serverHealth === 'unreachable' ? 'connection-dot-offline' : ''}`} /> <span role="status" aria-live="polite">{isReconnecting ? 'RECONECTANDO…' : room ? 'SALA CONECTADA' : serverHealth === 'checking' ? 'VERIFICANDO SERVIDOR…' : serverHealth === 'waking' ? 'INICIANDO SERVIDOR…' : serverHealth === 'online' ? 'SERVIDOR DISPONÍVEL' : 'SERVIDOR INACESSÍVEL'}</span><button type="button" className="icon-button night-mode-toggle" aria-label={nightMode ? 'Ativar modo claro' : 'Ativar modo noturno'} aria-pressed={nightMode} onClick={() => setNightMode((enabled) => !enabled)}>{nightMode ? '☀' : '☾'}</button><button className="icon-button" aria-label="Ajuda" aria-expanded={showHelp} aria-controls="game-help-dialog" onClick={() => setShowHelp((open) => !open)}>?</button></div>
       </header>}
 
       {screen === 'home' && (
@@ -1210,11 +1223,12 @@ function App() {
             <div className="card-heading"><span className="step-number">01</span><div><h2>{isRoomInvite ? 'Você foi convidado' : 'Entre na mesa'}</h2><p>{isRoomInvite ? `Sala ${roomCode} · Digite seu nome para entrar.` : 'Sem cadastro. Só escolha seu nome.'}</p></div></div>
             <label className="field-label" htmlFor="player-name">SEU NOME</label>
             <input id="player-name" className="text-field" maxLength={18} placeholder="Como seus amigos te chamam?" value={name} autoFocus={isRoomInvite} onKeyDown={(event) => { if (isRoomInvite && event.key === 'Enter') void joinRoom() }} onChange={(event) => { setName(event.target.value); setError('') }} />
-            {isRoomInvite ? <button className="primary-button" onClick={() => void joinRoom()} disabled={isConnecting}><span>{isConnecting ? 'Entrando…' : 'Entrar na sala'}</span><span className="button-arrow">↗</span></button> : <>
-              <button className="primary-button" onClick={() => void createRoom()} disabled={isConnecting}><span>{isConnecting ? 'Conectando…' : 'Criar uma sala'}</span><span className="button-arrow">↗</span></button>
+            {isRoomInvite ? <button className="primary-button" onClick={() => void joinRoom()} disabled={isConnecting}><span>{isConnecting ? (serverHealth === 'waking' ? 'Aguardando servidor…' : 'Entrando…') : 'Entrar na sala'}</span><span className="button-arrow">↗</span></button> : <>
+              <button className="primary-button" onClick={() => void createRoom()} disabled={isConnecting}><span>{isConnecting ? (serverHealth === 'waking' ? 'Aguardando servidor…' : 'Conectando…') : 'Criar uma sala'}</span><span className="button-arrow">↗</span></button>
               <div className="divider"><span />ou entre com um código<span /></div>
               <div className="join-row"><input className="text-field code-field" maxLength={5} placeholder="CÓDIGO" value={roomCode} onChange={(event) => { setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError('') }} aria-label="Código da sala" /><button className="join-button" onClick={() => void joinRoom()} disabled={isConnecting}>Entrar <span>→</span></button></div>
             </>}
+            {isConnecting && serverHealth === 'waking' && <p role="status">O servidor está iniciando. Isso pode levar até um minuto e meio. Aguarde nesta página.</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
             <div className="privacy-note"><span>◈</span> Salas temporárias. Seu nome aparece para as pessoas da sala.</div>
           </section>

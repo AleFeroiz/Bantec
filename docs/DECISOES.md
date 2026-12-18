@@ -1,3 +1,7 @@
+# Disponibilidade do multiplayer — decisão de 2026-12-18
+
+- A home aguarda o despertar do servidor gratuito e informa a inicialização. Criar, entrar e retomar aguardam uma resposta válida de saúde por até 90 segundos antes da operação de sala. O indicador confirma disponibilidade após a resposta de saúde ou conexão bem-sucedida. Se o prazo expirar, o formulário permite tentar novamente.
+
 # Lobby visual — decisão de 2026-11-04
 
 - Após os primeiros 5 segundos da partida, 30 segundos sem interação colocam o bot no controle; o primeiro toque ou tecla devolve o controle sem executar outra ação. Depois do intervalo inicial de 5 segundos, o servidor verifica periodicamente decisões vencidas que ficaram em zero e tenta a resolução padrão novamente. A cena solicita novo quadro a cada 10 segundos com a aba visível e tenta recuperar perda persistente de contexto detectada; não recarrega a página.

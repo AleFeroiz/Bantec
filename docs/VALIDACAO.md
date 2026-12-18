@@ -1,3 +1,9 @@
+### 2026-12-18 — Espera de inicialização do multiplayer
+
+- O Render Free publicou o commit anterior com sucesso e registrou inicialização do servidor; a URL pública de saúde retornou HTTP 200 com `status: ok`. A criação pública após a inicialização funcionou, mas a home ainda mostrou indisponibilidade.
+- Playtest da correção: com Colyseus local parado, a criação ficou aguardando, com a indicação de inicialização. Ao ligar o servidor, o lobby abriu automaticamente sem outro clique; a saída mostrou servidor disponível. Console sem avisos ou erros nessa conexão. Sessões Vite e Colyseus encerradas.
+- `npm run verify`: 463 testes em 76 arquivos e builds web/servidor passaram. Regressões cobrem resposta de inicialização, recuperação após 45 s, limite de 90 s e cancelamento. A confirmação da correção no ambiente publicado está pendente.
+
 ### 2026-11-10 — Camadas do leilão com modo DEV
 
 - Em 390 × 844, uma partida com bot e DEV reproduziu ferramentas sobre os detalhes do imóvel e o painel de leilão. Após ajustar a camada dos controles, o painel de Manaus ficou legível e os botões visíveis permitiram anunciar e cancelar por clique nas respectivas posições.
