@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/room-health",
+      "destination": "https://bancoimobiliarioonline.onrender.com/health"
+    }
+  ]
+}

@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkServerHealth, SERVER_STARTUP_TIMEOUT_MS, waitForServer } from './serverHealth'
+import { checkServerHealth, resolveHealthUrl, SERVER_STARTUP_TIMEOUT_MS, waitForServer } from './serverHealth'
 
 describe('disponibilidade do servidor', () => {
   afterEach(() => vi.useRealTimers())
+  it('consulta via Vercel no domínio publicado e preserva endpoints dos outros ambientes', () => {
+    const server = 'https://bancoimobiliarioonline.onrender.com'
+    const site = 'https://bantec.vercel.app'
+    expect(resolveHealthUrl(server, site)).toBe(`${site}/api/room-health`)
+    expect(resolveHealthUrl('ws://localhost:2567', site)).toBe('http://localhost:2567/health')
+    expect(resolveHealthUrl(server, 'http://localhost:5173')).toBe(`${server}/health`)
+  })
   it('confirma apenas uma resposta válida do servidor de salas', async () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'ok' }) })
     expect(await checkServerHealth('https://salas.example/', new AbortController().signal, fetcher)).toBe(true)

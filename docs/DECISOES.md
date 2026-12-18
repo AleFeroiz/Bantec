@@ -1,6 +1,6 @@
 # Disponibilidade do multiplayer — decisão de 2026-12-18
 
-- A home aguarda o despertar do servidor gratuito e informa a inicialização. Criar, entrar e retomar aguardam uma resposta válida de saúde por até 90 segundos antes da operação de sala. O indicador confirma disponibilidade após a resposta de saúde ou conexão bem-sucedida. Se o prazo expirar, o formulário permite tentar novamente.
+- A home aguarda o despertar do servidor gratuito e informa a inicialização. Criar, entrar e retomar aguardam uma resposta válida de saúde por até 90 segundos antes da operação de sala. O indicador confirma disponibilidade após a resposta de saúde ou conexão bem-sucedida. Se o prazo expirar, o formulário permite tentar novamente. No domínio Vercel, a consulta de saúde usa um rewrite de mesma origem para o Render público; outros servidores e ambientes continuam consultando seu próprio endpoint.
 
 # Lobby visual — decisão de 2026-11-04
 
